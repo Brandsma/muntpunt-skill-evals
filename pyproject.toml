@@ -1,0 +1,23 @@
+[project]
+name = "muntpunt-skill-evals"
+version = "0.1.0"
+description = "A skill to improve, six cases that grade it, and every attempt recorded in MLflow."
+requires-python = ">=3.11"
+dependencies = ["mlflow>=3", "openai>=1.40"]
+
+[project.scripts]
+evaluate = "lab.evaluate:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lab"]
+
+[tool.pytest.ini_options]
+testpaths = ["lab/tests"]
+pythonpath = ["."]
