@@ -22,3 +22,9 @@ JUDGE_BASE_URL = os.environ.get("JUDGE_BASE_URL", BASE_URL)
 JUDGE_API_KEY = os.environ.get("JUDGE_API_KEY", API_KEY)
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", MODEL)
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+
+# A room shares one model server. Two cases at a time per person keeps the queue fair, and a
+# request may wait its turn for minutes before it times out.
+os.environ.setdefault("MLFLOW_GENAI_EVAL_MAX_WORKERS", "2")
+os.environ.setdefault("MLFLOW_GENAI_EVAL_MAX_SCORER_WORKERS", "2")
+TIMEOUT = float(os.environ.get("SKILL_TIMEOUT", "600"))

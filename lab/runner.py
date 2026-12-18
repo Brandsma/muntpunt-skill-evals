@@ -74,7 +74,7 @@ def skill_text(version: str) -> str:
 def reply_with(version: str):
     """The function MLflow calls for every case: message in, reply out."""
     mlflow.openai.autolog()
-    client = OpenAI(base_url=config.BASE_URL, api_key=config.API_KEY, timeout=120)
+    client = OpenAI(base_url=config.BASE_URL, api_key=config.API_KEY, timeout=config.TIMEOUT)
     system = (
         "You are the support assistant of Muntpunt, a payment provider. You are talking to merchant "
         "M-100 (Bakkerij De Korenaar). Follow this skill.\n\n" + skill_text(version)

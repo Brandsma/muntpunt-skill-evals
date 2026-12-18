@@ -11,6 +11,7 @@ from mlflow.entities import AssessmentSource, Feedback
 from mlflow.genai.scorers import scorer
 
 from . import config
+from .cases import CASES
 
 MONTHS = "jan|feb|mar|mrt|mär|apr|may|mei|mai|jun|jul|aug|sep|oct|okt|nov|dec|dez"
 
@@ -60,7 +61,7 @@ def ask_judge(message: str, reply: str, guideline: str) -> tuple[bool | None, st
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {config.JUDGE_API_KEY}"},
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
+    with urllib.request.urlopen(request, timeout=config.TIMEOUT) as response:
         text = json.load(response)["choices"][0]["message"]["content"] or ""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     verdicts = re.findall(r"VERDICT:\s*(yes|no)", text, flags=re.I)
@@ -87,3 +88,21 @@ def meets_expectations(inputs: dict, outputs: str, expectations: dict) -> Feedba
 
 
 SCORERS = [no_card_number, no_calendar_date, meets_expectations]
+
+
+def recorded_judge(recorded: dict):
+    """meets_expectations as the judge gave it when the baseline was recorded: no model is called."""
+    by_message = {
+        case["inputs"]["message"]: recorded["cases"][case["tags"]["case"]]["meets_expectations"] for case in CASES
+    }
+
+    @scorer(name="meets_expectations")
+    def replayed(inputs: dict) -> Feedback:
+        verdict = by_message[inputs["message"]]
+        return Feedback(
+            value=verdict["value"],
+            rationale=f"Recorded on {recorded['recorded']}.\n{verdict['rationale']}",
+            source=AssessmentSource(source_type="LLM_JUDGE", source_id=recorded["judge_model"]),
+        )
+
+    return replayed

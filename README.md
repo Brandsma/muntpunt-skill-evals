@@ -31,12 +31,17 @@ uv run mlflow server --port 5001 --backend-store-uri sqlite:///mlflow.db --defau
 ## Run it
 
 ```sh
-uv run evaluate baseline            the skill as the team first wrote it
+uv run evaluate baseline            the team's first version, as recorded: no model needed
 uv run evaluate                     your skill: yours/SKILL.md
 uv run evaluate -v                  with the reply and the reasons of every failing case
 uv run evaluate --note "no dates"   a note in the run's name, to find the attempt back in MLflow
 uv run evaluate --runs 3            three runs of the six cases
 ```
+
+The baseline was run once on the room's model and its replies and verdicts are
+in `lab/baseline/recorded.json`. `uv run evaluate baseline` puts that run in your
+MLflow in a few seconds, so fifteen people do not ask the model the same
+thing. `uv run evaluate baseline --live` runs it on the model after all.
 
 Every run prints a table: one row per case, one column per grader, `pass` or
 `FAIL`. A `?` means the judge gave no verdict, which counts as neither.
@@ -50,6 +55,7 @@ yours/
   SKILL.md          the only file you change; it starts as the team's first version
 lab/                the lab itself: read it, leave it as it is
   baseline/SKILL.md the team's first version, to compare with
+  baseline/recorded.json  its replies and verdicts, recorded once on the room's model
   cases.py          the six cases and what a good reply must do
   scorers.py        the three graders
   runner.py         runs a skill as an agent would: the skill as instructions, plus the refund tool
@@ -135,14 +141,67 @@ The skill runs on any server with the OpenAI chat API and tool calls. Set
 the same model unless you set `JUDGE_BASE_URL`, `JUDGE_API_KEY` and
 `JUDGE_MODEL`.
 
-### For the trainer
+### Run a model on your own laptop
 
-The branch `solution` holds the demonstration this exercise is made from: two
-improved versions of the skill, the results they gave, and what to show in
-MLflow. Keep it out of the copy the room gets, for example by sharing only
-`main`.
+You do not need the room's server: [llama.cpp](https://github.com/ggml-org/llama.cpp)
+runs a model on your laptop. Install it with `brew install llama.cpp` on a Mac,
+`winget install llama.cpp` on Windows, or a release from its GitHub page on Linux.
 
-A run of `evaluate` is six replies and up to nine calls to the judge.
+Pick the model that fits your memory. The first start downloads it.
+
+| Memory      | Model                                     | Download | Start it with |
+| ----------- | ----------------------------------------- | -------- | ------------- |
+| 48 GB or more | Qwen4 35B-A3B, the model the room uses  | 33 GB    | `llama-server --hf-repo orcarouter/Qwen4-35B-A3B-abliterated-GGUF --hf-file Qwen4-35B-A3B-abliterated-Mix-33G.gguf --port 8080 -c 16384` |
+| 16 GB       | Qwen2.5 7B                                | 5 GB     | `llama-server -hf mradermacher/Qwen2.5-7B-Instruct-abliterated-GGUF --port 8080 -c 16384` |
+
+Leave it running in a terminal of its own and put this in `.env`:
+
+```sh
+SKILL_BASE_URL=http://localhost:8080/v1
+SKILL_API_KEY=local
+SKILL_MODEL=local
+```
+
+Check it with `curl http://localhost:8080/v1/models`. On your own server
+`uv run evaluate` takes about a minute for the 35B model.
+
+The 7B model is faster but writes weaker replies and judges less reliably:
+your results will differ from the room's and from the recorded baseline.
+Compare runs on the same model only. Tool calls need llama.cpp's Jinja chat
+templates, which current builds have on by default.
+
+### For the trainer: one server for the room
+
+```sh
+llama-server --hf-repo orcarouter/Qwen4-35B-A3B-abliterated-GGUF \
+  --hf-file Qwen4-35B-A3B-abliterated-Mix-33G.gguf \
+  --host 0.0.0.0 --port 8080 --api-key <a key for the day> -c 65536 -np 8
+```
+
+Give the room `SKILL_BASE_URL=http://<your address>:8080/v1` and the key.
+`-np 8` serves eight requests at a time and gives each 8k of the 64k context.
+
+A run of `evaluate` is six replies and up to nine calls to the judge, and
+sends at most two requests at a time. Measured on an M5 Pro with 48 GB:
+
+| Server  | Runs at once | Last one done | Server time per run |
+| ------- | ------------ | ------------- | ------------------- |
+| `-np 4` | 6            | 185 s         | 31 s                |
+| `-np 8` | 6            | 157 s         | 26 s                |
+| `-np 8` | 15           | 344 s         | 23 s                |
+
+So fifteen people who press run together wait about six minutes, and the
+server keeps up with fifteen people who each run every five or six minutes.
+Keep `--runs 3` for the end.
+
+Before the session, record the baseline on the model of the day and commit it:
+
+```sh
+SKILL_MODEL=<the model's name> uv run evaluate baseline --record
+```
+
+The worked demonstration this exercise was made from, with two improved
+versions of the skill, is kept by the trainer and is not in this repository.
 
 ## Limits
 
