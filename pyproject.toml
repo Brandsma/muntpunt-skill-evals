@@ -21,3 +21,7 @@ packages = ["lab"]
 [tool.pytest.ini_options]
 testpaths = ["lab/tests"]
 pythonpath = ["."]
+
+[tool.uv]
+# cryptography 49 and later ship no build for Intel Macs; 48 still does.
+constraint-dependencies = ["cryptography<49"]
